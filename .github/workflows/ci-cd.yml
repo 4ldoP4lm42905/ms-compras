@@ -145,7 +145,9 @@ jobs:
             set -e
             SVC="${{ env.STACK_NAME }}_${{ env.SERVICE_NAME }}"
             if docker service inspect "$SVC" >/dev/null 2>&1; then
-              docker service update --with-registry-auth --image "${{ needs.docker.outputs.image }}" "$SVC"
+              IMG="${{ secrets.DOCKERHUB_USERNAME }}/${{ env.SERVICE_NAME }}:$(echo ${{ github.sha }} | cut -c1-7)"
+              echo "Desplegando $IMG"
+              docker service update --with-registry-auth --image "$IMG" "$SVC"
               docker service ps "$SVC" --no-trunc | head -n 5
             else
               echo "El stack aun no esta desplegado: ejecuta el pipeline del repo infra-despliegue primero."
