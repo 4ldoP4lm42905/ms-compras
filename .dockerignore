@@ -1,0 +1,12 @@
+target/
+.git/
+.github/
+.idea/
+.vscode/
+*.iml
+*.md
+.env
+docker-compose*.yml
+mvnw
+mvnw.cmd
+.mvn/
