@@ -49,7 +49,7 @@ public class CompraController {
         return compraService.obtener(id, usuario);
     }
 
-    @Operation(summary = "Registrar una compra (queda PENDIENTE hasta que la Lambda la procesa)")
+    @Operation(summary = "Registrar una compra (queda PENDIENTE hasta que la Lambda la procesa) - demo EP3")
     @PostMapping
     public ResponseEntity<CompraResponse> crear(@Valid @RequestBody CompraRequest request,
                                                 @Parameter(hidden = true) UsuarioAutenticado usuario) {
