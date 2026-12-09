@@ -9,7 +9,9 @@ import com.example.ms_compras.mapper.CompraMapper;
 import com.example.ms_compras.messaging.CompraCreadaEvent;
 import com.example.ms_compras.model.Compra;
 import com.example.ms_compras.model.EstadoCompra;
+import com.example.ms_compras.model.Videojuego;
 import com.example.ms_compras.repository.CompraRepository;
+import com.example.ms_compras.repository.VideojuegoRepository;
 import com.example.ms_compras.security.UsuarioAutenticado;
 import com.example.ms_compras.service.CompraService;
 import org.springframework.context.ApplicationEventPublisher;
@@ -27,10 +29,13 @@ public class CompraServiceImpl implements CompraService {
     private final UsuarioClient usuarioClient;
     private final CompraMapper mapper;
     private final ApplicationEventPublisher eventos;
+    private final VideojuegoRepository videojuegoRepository;
 
     public CompraServiceImpl(CompraRepository repository, UsuarioClient usuarioClient,
-                             CompraMapper mapper, ApplicationEventPublisher eventos) {
+                             CompraMapper mapper, ApplicationEventPublisher eventos,
+                             VideojuegoRepository videojuegoRepository) {
         this.repository = repository;
+        this.videojuegoRepository = videojuegoRepository;
         this.usuarioClient = usuarioClient;
         this.mapper = mapper;
         this.eventos = eventos;
@@ -65,8 +70,9 @@ public class CompraServiceImpl implements CompraService {
     /**
      * 1) Determina el comprador (el del token, o el indicado si es ADMIN)
      * 2) Lo valida en ms-usuarios (sincrono, con el JWT propagado)
-     * 3) Guarda la compra PENDIENTE
-     * 4) Publica CompraCreadaEvent -> tras el commit se envia a SQS -> Lambda -> PROCESADA
+     * 3) Bloquea el videojuego (SELECT ... FOR UPDATE), descuenta stock y calcula el total con su precio
+     * 4) Guarda la compra PENDIENTE (relacion ManyToOne con el videojuego)
+     * 5) Publica CompraCreadaEvent -> tras el commit se envia a SQS -> Lambda -> PROCESADA
      */
     @Override
     @Transactional
@@ -79,11 +85,19 @@ public class CompraServiceImpl implements CompraService {
             throw new AccessDeniedException("Solo un ADMIN puede comprar a nombre de otro usuario");
         }
 
+        if (!videojuegoRepository.existsById(request.idVideojuego())) {
+            throw new RecursoNoEncontradoException("Videojuego", request.idVideojuego());
+        }
         UsuarioResumen usuario = usuarioClient.obtenerUsuario(idUsuario);
-        Compra compra = repository.save(new Compra(idUsuario, request.idVideojuego(), request.montoTotal()));
+
+        Videojuego videojuego = videojuegoRepository.findByIdParaActualizar(request.idVideojuego())
+                .orElseThrow(() -> new RecursoNoEncontradoException("Videojuego", request.idVideojuego()));
+        int cantidad = request.cantidadOPorDefecto();
+        videojuego.descontarStock(cantidad);
+        Compra compra = repository.save(new Compra(idUsuario, videojuego, cantidad));
 
         eventos.publishEvent(new CompraCreadaEvent(compra.getId(), idUsuario,
-                usuario != null ? usuario.email() : null, compra.getIdVideojuego(),
+                usuario != null ? usuario.email() : null, videojuego.getId(),
                 compra.getMontoTotal(), compra.getFechaCompra()));
         return mapper.toResponse(compra);
     }
