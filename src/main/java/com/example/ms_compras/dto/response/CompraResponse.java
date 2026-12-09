@@ -8,7 +8,9 @@ import java.time.Instant;
 public record CompraResponse(
         Long id,
         Long idUsuario,
-        Long idVideojuego,
+        VideojuegoResumen videojuego,
+        Integer cantidad,
+        BigDecimal precioUnitario,
         BigDecimal montoTotal,
         EstadoCompra estado,
         Instant fechaCompra,

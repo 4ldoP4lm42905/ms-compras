@@ -11,11 +11,11 @@ HTTP ──► controller ──► service (interfaz) ──► service.impl �
 
 | Paquete | Responsabilidad |
 |---|---|
-| `controller` | Solo HTTP: valida DTO, recibe `UsuarioAutenticado`, devuelve 201 + `Location` / página / 200. `@PreAuthorize` para el callback de la Lambda |
+| `controller` | `CompraController` y `VideojuegoController` (CRUD). Solo HTTP: valida DTO, recibe `UsuarioAutenticado`, devuelve 201 + `Location` / página / 200. `@PreAuthorize` para el callback de la Lambda |
 | `service` / `service.impl` | Reglas: quién puede ver/comprar qué, validar el usuario en ms-usuarios, guardar, emitir el evento de dominio |
-| `model` | Entidad `Compra` con su regla de dominio `cambiarEstado()` (solo PENDIENTE → PROCESADA/RECHAZADA, idempotente). Dinero en `BigDecimal` |
-| `repository` | Spring Data con consultas derivadas paginadas (`findByIdUsuarioAndEstado`) |
-| `dto` / `mapper` | Contrato de la API (`CompraRequest`, `CompraResponse`) separado de la entidad |
+| `model` | Entidades `Videojuego` (1) ── (N) `Compra` con `@OneToMany` / `@ManyToOne`. Reglas de dominio: `Compra.cambiarEstado()` (solo PENDIENTE → PROCESADA/RECHAZADA, idempotente) y `Videojuego.descontarStock()`. Dinero en `BigDecimal` |
+| `repository` | Spring Data: consultas derivadas paginadas (`findByIdUsuarioAndEstado`, `findByVideojuegoId`), `@EntityGraph` para evitar N+1 y `@Lock(PESSIMISTIC_WRITE)` para descontar stock sin carreras |
+| `dto` / `mapper` | Contrato de la API (`CompraRequest`, `CompraResponse`, `VideojuegoRequest`, `VideojuegoResponse`) separado de las entidades |
 | `client` | Integración con ms-usuarios (traduce 404/403/caída a excepciones del dominio) |
 | `messaging` | Evento `CompraCreadaEvent`, listener transaccional y adaptadores de salida: `SqsCompraEventPublisher` (AWS) o `LogCompraEventPublisher` (local), elegido con `@ConditionalOnProperty` |
 | `security` | Resource server JWT; `UsuarioAutenticado` + `HandlerMethodArgumentResolver` para inyectar la identidad en los endpoints sin leer claims a mano |

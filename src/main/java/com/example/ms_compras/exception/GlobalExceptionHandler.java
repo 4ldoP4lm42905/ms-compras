@@ -24,9 +24,10 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return problema(HttpStatus.NOT_FOUND, "Recurso no encontrado", ex.getMessage());
     }
 
-    @ExceptionHandler(IllegalStateException.class)
-    public ProblemDetail estadoInvalido(IllegalStateException ex) {
-        return problema(HttpStatus.CONFLICT, "Estado invalido", ex.getMessage());
+    /** 409: duplicados, recursos en uso, stock insuficiente o cambio de estado no permitido. */
+    @ExceptionHandler({ConflictoException.class, IllegalStateException.class})
+    public ProblemDetail conflicto(RuntimeException ex) {
+        return problema(HttpStatus.CONFLICT, "Conflicto", ex.getMessage());
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
